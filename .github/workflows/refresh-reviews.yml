@@ -1,16 +1,21 @@
 # ============================================================================
-#  GitHub Actions — Rafraîchissement automatique des avis Judge.me
+#  GitHub Actions — Rafraîchissement automatique des avis Judge.me (v2)
 #  ----------------------------------------------------------------------------
 #  Emplacement dans le repo : .github/workflows/refresh-reviews.yml
 #
 #  Ce workflow :
-#    1. S'exécute selon un planning (cron) + à la demande (bouton "Run workflow")
+#    1. S'exécute TOUS LES 2 JOURS à 10:00 UTC + à la demande (bouton "Run workflow")
 #    2. Lance generate-judgeme-reviews.mjs avec tes secrets GitHub
-#    3. Commite judgeme-reviews.json s'il a changé
+#       → génère judgeme-reviews.json (FR) + les 5 versions traduites
+#         (.de.json, .en.json, .es.json, .it.json, .nl.json) + le cache DeepL
+#    3. Commite les fichiers s'ils ont changé
+#    4. KEEPALIVE : empêche GitHub de désactiver le planning après 60 jours
+#       sans activité humaine (c'est ce qui avait cassé le refresh en juin 2026)
 #
 #  Secrets à créer dans le repo (Settings > Secrets and variables > Actions) :
 #    - SHOP_DOMAIN          ex. le-petit-lunetier.myshopify.com
 #    - JUDGEME_API_TOKEN    ton Private API token Judge.me
+#    - DEEPL_API_KEY        ta clé API DeepL (plan Free suffisant)
 #  (Ces secrets sont chiffrés par GitHub et n'apparaissent JAMAIS dans le code.)
 # ============================================================================
 
@@ -18,12 +23,13 @@ name: Rafraîchir les avis Judge.me
 
 on:
   schedule:
-    # tous les jours à 10:00 UTC = midi en France l'été / 11h l'hiver
-    - cron: "0 10 * * *"
+    # tous les 2 jours à 10:00 UTC (jours impairs du mois)
+    - cron: "0 10 */2 * *"
   workflow_dispatch: {}   # permet de lancer manuellement depuis l'onglet Actions
 
 permissions:
-  contents: write          # nécessaire pour committer le JSON
+  contents: write          # nécessaire pour committer les JSON
+  actions: write           # nécessaire pour le keepalive (ré-activation du planning)
 
 jobs:
   refresh:
@@ -37,20 +43,26 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Générer le JSON des avis
+      - name: Générer les JSON des avis (FR + traductions)
         env:
           SHOP_DOMAIN: ${{ secrets.SHOP_DOMAIN }}
           JUDGEME_API_TOKEN: ${{ secrets.JUDGEME_API_TOKEN }}
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
         run: node generate-judgeme-reviews.mjs
 
-      - name: Committer le JSON s'il a changé
+      - name: Committer les fichiers s'ils ont changé
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add judgeme-reviews.json
+          git add judgeme-reviews*.json translations-cache.json
           if git diff --staged --quiet; then
             echo "Aucun changement d'avis — rien à committer."
           else
-            git commit -m "chore: refresh Judge.me reviews [skip ci]"
+            git commit -m "chore: refresh Judge.me reviews (FR + DE/EN/ES/IT/NL) [skip ci]"
             git push
           fi
+
+      # Empêche GitHub de désactiver ce workflow planifié après 60 jours
+      # d'inactivité humaine sur le repo (les commits du bot ne comptent pas).
+      - name: Keepalive du planning
+        uses: gautamkrishnar/keepalive-workflow@v2
