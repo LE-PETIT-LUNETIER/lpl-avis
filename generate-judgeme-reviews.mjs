@@ -1,33 +1,43 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- * GÉNÉRATEUR DE JSON D'AVIS JUDGE.ME — MODE LISTE (léger & robuste)
+ * GÉNÉRATEUR DE JSON D'AVIS JUDGE.ME — v2 MULTILINGUE (mode liste, léger & robuste)
  * ----------------------------------------------------------------------------
- * Récupère les avis d'une SÉLECTION de produits (liste de handles), filtre les
- * notes >= MIN_RATING, trie par date, garde les LIMIT plus récents.
+ * 1. Récupère les avis d'une SÉLECTION de produits (liste de handles), filtre
+ *    les notes >= MIN_RATING, trie par date, garde les LIMIT plus récents.
+ *    → écrit judgeme-reviews.json (français, comme avant)
  *
- * Léger : seulement quelques requêtes (≠ store-wide qui balayait toute la
- * boutique et se faisait bloquer par l'API). Inclut un petit délai + 1 retry
- * pour éviter les limites de débit (rate limit) qui faisaient planter le run.
+ * 2. NOUVEAU : traduit titre + corps + nom produit de chaque avis via DeepL
+ *    en DE / EN / ES / IT / NL.
+ *    → écrit judgeme-reviews.de.json, .en.json, .es.json, .it.json, .nl.json
  *
- * Le Private Token RESTE dans les secrets GitHub (jamais ici).
+ *    Un CACHE (translations-cache.json, committé dans le repo) garantit qu'un
+ *    avis déjà traduit n'est JAMAIS retraduit → consommation DeepL quasi nulle
+ *    en régime de croisière (~20 nouveaux avis/mois max × 5 langues).
+ *
+ * Les tokens RESTENT dans les secrets GitHub (jamais ici) :
+ *   - JUDGEME_API_TOKEN : Private token Judge.me
+ *   - DEEPL_API_KEY     : clé API DeepL (plan Free = 500 000 caractères/mois)
  *
  * PRÉREQUIS : Node.js 18+.
- * UTILISATION :
+ * UTILISATION LOCALE :
  *   SHOP_DOMAIN="le-petit-lunetier.myshopify.com" \
  *   JUDGEME_API_TOKEN="ton_private_token" \
+ *   DEEPL_API_KEY="ta_cle_deepl" \
  *   node generate-judgeme-reviews.mjs
+ *
+ * Sans DEEPL_API_KEY : le script génère seulement le JSON français (comme avant)
+ * et laisse les fichiers traduits existants intacts.
  * ============================================================================
  */
 
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ⚙️  CONFIGURATION — À ADAPTER
 // ─────────────────────────────────────────────────────────────────────────────
 
 // La liste FIXE de produits à mettre en avant (handles Shopify = fin des URLs /products/...).
-// Pré-remplie avec des produits actifs ; ajuste selon ce que tu veux montrer.
 const PRODUCT_HANDLES = [
   'annie-j-ecaille-lumiere-bleue',
   'gigi-champagne-solaire',
@@ -40,19 +50,43 @@ const PRODUCT_HANDLES = [
 const MIN_RATING          = 3;     // notes minimales conservées (3 -> 3, 4 et 5★)
 const LIMIT               = 20;    // nombre d'avis final
 const REQUIRE_TEXT        = false; // true = uniquement les avis avec un vrai commentaire
-const INCLUDE_UNPUBLISHED = false; // ⚠️ true = inclut les avis NON publiés (récents mais non validés en boutique)
-const PAGES_PER_PRODUCT   = 2;     // pages de 100 avis par produit (200 récents = large)
+const INCLUDE_UNPUBLISHED = false; // ⚠️ true = inclut les avis NON publiés
+const PAGES_PER_PRODUCT   = 2;     // pages de 100 avis par produit
 const REQUEST_DELAY_MS    = 300;   // pause entre requêtes (anti rate-limit)
 
+// ── ROTATION : le carrousel change même sans nouvel avis ──
+// Les ALWAYS_NEWEST avis les plus récents sont TOUJOURS affichés en tête.
+// Le reste (LIMIT - ALWAYS_NEWEST) est tiré au sort dans tout le pool d'avis
+// récupérés, avec un tirage déterministe qui change tous les ROTATION_DAYS jours.
+// Les avis AVEC commentaire sont prioritaires dans le tirage.
+const ALWAYS_NEWEST  = 6;
+const ROTATION_DAYS  = 2;
+
+// Langues cibles : clé = suffixe de fichier, valeur = code DeepL
+const TARGET_LANGS = {
+  de: 'DE',
+  en: 'EN-GB',
+  es: 'ES',
+  it: 'IT',
+  nl: 'NL',
+};
+
 const OUTPUT_FILE = 'judgeme-reviews.json';
+const CACHE_FILE  = 'translations-cache.json';
 const BASE        = 'https://api.judge.me/api/v1';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 🔒  IDENTIFIANTS (variables d'environnement)
 // ─────────────────────────────────────────────────────────────────────────────
-const SHOP_DOMAIN = process.env.SHOP_DOMAIN;
-const API_TOKEN   = process.env.JUDGEME_API_TOKEN;
+const SHOP_DOMAIN   = process.env.SHOP_DOMAIN;
+const API_TOKEN     = process.env.JUDGEME_API_TOKEN;
+const DEEPL_API_KEY = process.env.DEEPL_API_KEY || '';
 const AUTH = `shop_domain=${encodeURIComponent(SHOP_DOMAIN || '')}&api_token=${encodeURIComponent(API_TOKEN || '')}`;
+
+// Clés Free DeepL se terminent par ":fx" → endpoint api-free
+const DEEPL_ENDPOINT = DEEPL_API_KEY.endsWith(':fx')
+  ? 'https://api-free.deepl.com/v2/translate'
+  : 'https://api.deepl.com/v2/translate';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -129,11 +163,169 @@ function cleanReview(raw, product) {
   };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 🌍  TRADUCTION (DeepL + cache)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Empreinte simple du contenu source : si l'avis change, on retraduit.
+function srcHash(review) {
+  const s = `${review.title} ${review.body} ${review.product_title}`;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
+function loadCache() {
+  if (!existsSync(CACHE_FILE)) return {};
+  try { return JSON.parse(readFileSync(CACHE_FILE, 'utf8')); }
+  catch { console.warn('⚠️ Cache de traductions illisible — repart de zéro.'); return {}; }
+}
+
+// Appel DeepL par lots (max 40 textes / requête), avec 1 retry
+async function deeplTranslate(texts, targetLang, attempt = 0) {
+  const res = await fetch(DEEPL_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Authorization': `DeepL-Auth-Key ${DEEPL_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ text: texts, target_lang: targetLang }),
+  });
+  if ((res.status === 429 || res.status >= 500) && attempt < 2) {
+    await sleep(3000);
+    return deeplTranslate(texts, targetLang, attempt + 1);
+  }
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`DeepL HTTP ${res.status} (${targetLang}) ${detail.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  return data.translations.map(t => t.text);
+}
+
+/**
+ * Traduit les avis vers une langue, en s'appuyant sur le cache.
+ * Retourne { reviews: [...avis traduits], cacheUpdated: bool }
+ */
+async function translateReviews(reviews, langKey, deeplCode, cache) {
+  const pending = [];   // { review, fields: ['title','body','product_title'] }
+  let cacheUpdated = false;
+
+  // 1. Repérer ce qui manque au cache
+  for (const r of reviews) {
+    const key = `${r.id}:${langKey}`;
+    const h = srcHash(r);
+    const hit = cache[key];
+    if (!hit || hit.h !== h) pending.push({ review: r, hash: h });
+  }
+
+  // 2. Traduire les manquants par lots
+  if (pending.length) {
+    console.log(`  → ${langKey.toUpperCase()} : ${pending.length} avis à traduire (${reviews.length - pending.length} en cache)`);
+    // Chaque avis = 3 champs (les vides sont envoyés tels quels : DeepL les renvoie vides,
+    // ça simplifie l'alignement et coûte 0 caractère)
+    const texts = [];
+    for (const p of pending) texts.push(p.review.title || '', p.review.body || '', p.review.product_title || '');
+
+    const translated = [];
+    for (let i = 0; i < texts.length; i += 39) { // 39 = multiple de 3, < 50 (limite DeepL)
+      const chunk = texts.slice(i, i + 39);
+      translated.push(...await deeplTranslate(chunk, deeplCode));
+      await sleep(500);
+    }
+
+    pending.forEach((p, idx) => {
+      cache[`${p.review.id}:${langKey}`] = {
+        h: p.hash,
+        title: translated[idx * 3] || '',
+        body: translated[idx * 3 + 1] || '',
+        product_title: translated[idx * 3 + 2] || p.review.product_title,
+      };
+    });
+    cacheUpdated = true;
+  } else {
+    console.log(`  → ${langKey.toUpperCase()} : 100 % en cache, aucun appel DeepL`);
+  }
+
+  // 3. Construire les avis traduits depuis le cache
+  const out = reviews.map(r => {
+    const t = cache[`${r.id}:${langKey}`] || {};
+    return {
+      ...r,
+      title: t.title !== undefined ? t.title : r.title,
+      body: t.body !== undefined ? t.body : r.body,
+      product_title: t.product_title || r.product_title,
+    };
+  });
+
+  return { reviews: out, cacheUpdated };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 🎲  ROTATION DÉTERMINISTE (change tous les ROTATION_DAYS jours)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// PRNG déterministe (mulberry32) : même seed → même tirage
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function seededShuffle(arr, seed) {
+  const rnd = mulberry32(seed);
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * Sélectionne les avis affichés :
+ *  - les ALWAYS_NEWEST plus récents, toujours
+ *  - puis un tirage rotatif dans le reste du pool (avis avec texte prioritaires)
+ */
+function selectWithRotation(pool) {
+  const newest = pool.slice(0, ALWAYS_NEWEST);
+  const rest = pool.slice(ALWAYS_NEWEST);
+  const withText = rest.filter(r => r.body && r.body.length > 0);
+  const noText   = rest.filter(r => !r.body || r.body.length === 0);
+
+  const seed = Math.floor(Date.now() / (ROTATION_DAYS * 86400000));
+  const picked = seededShuffle(withText, seed)
+    .concat(seededShuffle(noText, seed + 1))
+    .slice(0, Math.max(0, LIMIT - newest.length));
+
+  console.log(`\n🎲 Rotation : ${newest.length} plus récents + ${picked.length} tirés du pool (${rest.length} disponibles, seed ${seed})`);
+  return newest.concat(picked);
+}
+
+// Purge le cache des avis qui ne sont plus dans le pool (évite qu'il grossisse sans fin)
+function pruneCache(cache, reviews) {
+  const validIds = new Set(reviews.map(r => String(r.id)));
+  let pruned = 0;
+  for (const key of Object.keys(cache)) {
+    const id = key.split(':')[0];
+    if (!validIds.has(id)) { delete cache[key]; pruned++; }
+  }
+  if (pruned) console.log(`  → cache purgé de ${pruned} entrée(s) obsolète(s)`);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 🚀  MAIN
+// ─────────────────────────────────────────────────────────────────────────────
+
 async function main() {
   assertEnv();
   console.log(`\n→ Boutique : ${SHOP_DOMAIN}`);
   console.log(`→ Produits : ${PRODUCT_HANDLES.length} | notes >= ${MIN_RATING} | ${LIMIT} plus récents`);
-  console.log(`→ Avis non publiés inclus : ${INCLUDE_UNPUBLISHED ? 'OUI' : 'non'}\n`);
+  console.log(`→ Avis non publiés inclus : ${INCLUDE_UNPUBLISHED ? 'OUI' : 'non'}`);
+  console.log(`→ Traduction DeepL : ${DEEPL_API_KEY ? `activée (${Object.keys(TARGET_LANGS).join(', ')})` : 'DÉSACTIVÉE (pas de DEEPL_API_KEY)'}\n`);
 
   let all = [];
   for (const handle of PRODUCT_HANDLES) {
@@ -153,22 +345,66 @@ async function main() {
     }
   }
 
-  // Dédoublonnage + tri par date décroissante + limite
+  // Dédoublonnage + tri par date décroissante
   const seen = new Set();
   all = all.filter(r => (seen.has(r.id) ? false : (seen.add(r.id), true)));
   all.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  const final = all.slice(0, LIMIT);
 
+  // Sélection avec rotation (les plus récents + tirage rotatif dans le pool)
+  const final = selectWithRotation(all);
+
+  if (!final.length) {
+    console.error('\n❌ Aucun avis récupéré — on ne touche à rien (fichiers existants conservés).\n');
+    process.exit(1);
+  }
+
+  const generatedAt = new Date().toISOString();
+
+  // 1. Fichier français (source)
   const payload = {
-    generated_at: new Date().toISOString(),
+    generated_at: generatedAt,
     count: final.length,
     min_rating: MIN_RATING,
     reviews: final,
   };
-
   writeFileSync(OUTPUT_FILE, JSON.stringify(payload, null, 2), 'utf8');
   console.log(`\n✅ ${final.length} avis écrits dans "${OUTPUT_FILE}".`);
   if (final[0]) console.log(`   Plus récent : ${final[0].date} — ${final[0].reviewer} (${final[0].product_title})`);
+
+  // 2. Fichiers traduits
+  if (!DEEPL_API_KEY) {
+    console.log('\nℹ️  Pas de DEEPL_API_KEY : fichiers traduits non régénérés (les existants restent en ligne).');
+    return;
+  }
+
+  console.log('\n🌍 Traductions :');
+  const cache = loadCache();
+  // On purge par rapport au POOL complet (pas aux 20 affichés) : un avis qui sort
+  // de la rotation puis y revient ne sera pas retraduit.
+  pruneCache(cache, all);
+  let anyCacheUpdate = false;
+
+  for (const [langKey, deeplCode] of Object.entries(TARGET_LANGS)) {
+    try {
+      const { reviews, cacheUpdated } = await translateReviews(final, langKey, deeplCode, cache);
+      anyCacheUpdate = anyCacheUpdate || cacheUpdated;
+      const file = OUTPUT_FILE.replace(/\.json$/, `.${langKey}.json`);
+      writeFileSync(file, JSON.stringify({
+        generated_at: generatedAt,
+        lang: langKey,
+        count: reviews.length,
+        min_rating: MIN_RATING,
+        reviews,
+      }, null, 2), 'utf8');
+      console.log(`  ✅ ${file}`);
+    } catch (err) {
+      // Fail-soft : on n'écrase PAS le fichier traduit existant si DeepL échoue
+      console.warn(`  ✗ ${langKey.toUpperCase()} : ${err.message} — fichier existant conservé.`);
+    }
+  }
+
+  writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 1), 'utf8');
+  console.log(`\n💾 Cache de traductions à jour (${Object.keys(cache).length} entrées).`);
 }
 
 main().catch(err => {
