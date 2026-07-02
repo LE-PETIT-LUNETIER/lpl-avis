@@ -64,5 +64,9 @@ jobs:
 
       # Empêche GitHub de désactiver ce workflow planifié après 60 jours
       # d'inactivité humaine sur le repo (les commits du bot ne comptent pas).
+      # Appel direct à l'API GitHub (pas d'action tierce : le repo n'autorise
+      # que les actions GitHub/vérifiées).
       - name: Keepalive du planning
-        uses: gautamkrishnar/keepalive-workflow@v2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh-reviews.yml/enable"
