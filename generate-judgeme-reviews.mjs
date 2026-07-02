@@ -37,15 +37,15 @@ import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 // ⚙️  CONFIGURATION — À ADAPTER
 // ─────────────────────────────────────────────────────────────────────────────
 
-// La liste FIXE de produits à mettre en avant (handles Shopify = fin des URLs /products/...).
-const PRODUCT_HANDLES = [
-  'annie-j-ecaille-lumiere-bleue',
-  'gigi-champagne-solaire',
-  'gigi-vert-lumiere-bleue-1',
-  'grace-b-gris-solaire',
-  'montrose-noir-lumiere-bleue',
-  'diana-noir-lumiere-bleue',
-];
+// MODE DE COLLECTE :
+//  - Liste VIDE []  → mode "TOUT LE MAGASIN" : balaie les RECENT_PAGES × 100 avis
+//    publiés les plus récents, tous produits confondus (recommandé).
+//  - Liste remplie  → mode "liste" : uniquement les avis de ces handles
+//    (ex: 'annie-j-ecaille-lumiere-bleue').
+const PRODUCT_HANDLES = [];
+
+// Nombre de pages de 100 avis balayées en mode "tout le magasin" (600 = large).
+const RECENT_PAGES = 6;
 
 const MIN_RATING          = 3;     // notes minimales conservées (3 -> 3, 4 et 5★)
 const LIMIT               = 20;    // nombre d'avis final
@@ -98,10 +98,6 @@ function assertEnv() {
     console.error(`\n❌ Variable(s) d'environnement manquante(s) : ${missing.join(', ')}\n`);
     process.exit(1);
   }
-  if (PRODUCT_HANDLES.length === 0 || PRODUCT_HANDLES.some(h => h.startsWith('remplace-moi'))) {
-    console.error('\n❌ Renseigne d\'abord PRODUCT_HANDLES (en haut du script).\n');
-    process.exit(1);
-  }
 }
 
 // fetch JSON avec 1 retry en cas de rate limit (429) ou erreur serveur (5xx)
@@ -139,6 +135,42 @@ async function fetchReviews(productInternalId) {
   return all;
 }
 
+// TOUS les avis publiés du magasin, du plus récent au plus ancien (RECENT_PAGES pages max).
+// L'API renvoie normalement les avis les plus récents en premier ; si l'ordre inverse est
+// détecté, on bascule automatiquement sur les DERNIÈRES pages.
+async function fetchStoreReviews() {
+  const publishedParam = INCLUDE_UNPUBLISHED ? '' : '&published=true';
+  let all = [];
+  for (let page = 1; page <= RECENT_PAGES; page++) {
+    const url = `${BASE}/reviews?${AUTH}&per_page=100${publishedParam}&page=${page}`;
+    const data = await getJson(url);
+    const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+
+    // Détection de l'ordre sur la 1re page
+    if (page === 1 && reviews.length > 1) {
+      const firstDate = new Date(reviews[0].created_at || 0);
+      const lastDate = new Date(reviews[reviews.length - 1].created_at || 0);
+      if (firstDate < lastDate) {
+        console.log('  ℹ️ Ordre croissant détecté — lecture des dernières pages (les plus récentes)');
+        const countData = await getJson(`${BASE}/reviews/count?${AUTH}${publishedParam}`);
+        const totalPages = Math.max(1, Math.ceil((countData.count || 0) / 100));
+        all = [];
+        for (let p = totalPages; p >= Math.max(1, totalPages - RECENT_PAGES + 1); p--) {
+          const d2 = await getJson(`${BASE}/reviews?${AUTH}&per_page=100${publishedParam}&page=${p}`);
+          all = all.concat(Array.isArray(d2.reviews) ? d2.reviews : []);
+          await sleep(REQUEST_DELAY_MS);
+        }
+        return all;
+      }
+    }
+
+    all = all.concat(reviews);
+    if (reviews.length < 100) break;
+    await sleep(REQUEST_DELAY_MS);
+  }
+  return all;
+}
+
 function reviewerName(r) {
   return (r.reviewer && (r.reviewer.name || r.reviewer.email)) || r.reviewer_name || 'Client vérifié';
 }
@@ -147,8 +179,10 @@ function isVerified(r) {
 }
 
 function cleanReview(raw, product) {
+  const title = (product.title || '').trim();
+  const handle = (product.handle || '').trim();
   let body = (raw.body || '').trim();
-  if (product.title && body === product.title.trim()) body = ''; // neutralise les "note seule"
+  if (title && body === title) body = ''; // neutralise les "note seule"
   return {
     id: raw.id,
     rating: Number(raw.rating) || 0,
@@ -157,9 +191,10 @@ function cleanReview(raw, product) {
     reviewer: String(reviewerName(raw)).trim(),
     verified: Boolean(isVerified(raw)),
     date: raw.created_at || raw.updated_at || null,
-    product_title: product.title,
-    product_handle: product.handle,
-    product_url: `/products/${product.handle}`,
+    // Avis boutique (sans produit) : champs à null, la section n'affiche pas le lien
+    product_title: title || null,
+    product_handle: handle || null,
+    product_url: handle ? `/products/${handle}` : null,
   };
 }
 
@@ -323,25 +358,37 @@ function pruneCache(cache, reviews) {
 async function main() {
   assertEnv();
   console.log(`\n→ Boutique : ${SHOP_DOMAIN}`);
-  console.log(`→ Produits : ${PRODUCT_HANDLES.length} | notes >= ${MIN_RATING} | ${LIMIT} plus récents`);
+  console.log(`→ Mode : ${PRODUCT_HANDLES.length === 0 ? `TOUT LE MAGASIN (${RECENT_PAGES * 100} avis récents max)` : `liste de ${PRODUCT_HANDLES.length} produits`} | notes >= ${MIN_RATING} | ${LIMIT} affichés`);
   console.log(`→ Avis non publiés inclus : ${INCLUDE_UNPUBLISHED ? 'OUI' : 'non'}`);
   console.log(`→ Traduction DeepL : ${DEEPL_API_KEY ? `activée (${Object.keys(TARGET_LANGS).join(', ')})` : 'DÉSACTIVÉE (pas de DEEPL_API_KEY)'}\n`);
 
   let all = [];
-  for (const handle of PRODUCT_HANDLES) {
-    try {
-      const product = await resolveInternalId(handle);
-      await sleep(REQUEST_DELAY_MS);
-      const raw = await fetchReviews(product.id);
-      const kept = raw
-        .map(r => cleanReview(r, product))
-        .filter(r => r.rating >= MIN_RATING)
-        .filter(r => (REQUIRE_TEXT ? r.body.length > 0 : true));
-      console.log(`  ✓ ${handle} : ${kept.length} avis ≥${MIN_RATING}★ (sur ${raw.length} récupérés)`);
-      all = all.concat(kept);
-      await sleep(REQUEST_DELAY_MS);
-    } catch (err) {
-      console.warn(`  ✗ ${handle} : ${err.message}`);
+  if (PRODUCT_HANDLES.length === 0) {
+    // ── MODE TOUT LE MAGASIN ──
+    const raw = await fetchStoreReviews();
+    all = raw
+      .filter(r => r.hidden !== true) // sécurité en plus du published=true de l'API
+      .map(r => cleanReview(r, { title: r.product_title, handle: r.product_handle }))
+      .filter(r => r.rating >= MIN_RATING)
+      .filter(r => (REQUIRE_TEXT ? r.body.length > 0 : true));
+    console.log(`  ✓ magasin entier : ${all.length} avis ≥${MIN_RATING}★ (sur ${raw.length} récupérés)`);
+  } else {
+    // ── MODE LISTE DE PRODUITS ──
+    for (const handle of PRODUCT_HANDLES) {
+      try {
+        const product = await resolveInternalId(handle);
+        await sleep(REQUEST_DELAY_MS);
+        const raw = await fetchReviews(product.id);
+        const kept = raw
+          .map(r => cleanReview(r, product))
+          .filter(r => r.rating >= MIN_RATING)
+          .filter(r => (REQUIRE_TEXT ? r.body.length > 0 : true));
+        console.log(`  ✓ ${handle} : ${kept.length} avis ≥${MIN_RATING}★ (sur ${raw.length} récupérés)`);
+        all = all.concat(kept);
+        await sleep(REQUEST_DELAY_MS);
+      } catch (err) {
+        console.warn(`  ✗ ${handle} : ${err.message}`);
+      }
     }
   }
 
