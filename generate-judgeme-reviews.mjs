@@ -69,6 +69,7 @@ const TARGET_LANGS = {
   es: 'ES',
   it: 'IT',
   nl: 'NL',
+  pt: 'PT-PT', // portugais europeen (marche /pt-eu)
 };
 
 const OUTPUT_FILE = 'judgeme-reviews.json';
