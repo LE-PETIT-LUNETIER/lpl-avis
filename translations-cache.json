@@ -7978,5 +7978,269 @@
   "title": "Excelente serviço e óculos bonitos",
   "body": "Excelente serviço ao cliente, porque os óculos não chegaram com a rapidez necessária e eles fizeram com que a situação se resolvesse. Os óculos são lindos. O único problema é que as hastes são demasiado compridas e não param de cair... é uma pena, vai ser difícil usá-los.",
   "product_title": "Sofia Branca em Tonalidade Concha - Óculos de Sol"
+ },
+ "1271586282:de": {
+  "h": "19jtoy9",
+  "title": "Perfekt",
+  "body": "Ich habe meine Brille zwei Tage nach meiner Bestellung erhalten. Sie ist genau so, wie ich sie mir gewünscht habe.",
+  "product_title": "Megan Blau-Schildpatt – Blaues Licht"
+ },
+ "850544962:de": {
+  "h": "1ieyo99",
+  "title": "Wunderschön",
+  "body": "Wunderschön",
+  "product_title": "Naomi.C Schildpatt – Sonnenbrille"
+ },
+ "830497341:de": {
+  "h": "14ldxnv",
+  "title": "Die besten Brillen",
+  "body": "Die Brille ist unglaublich! Ich kann sie nur empfehlen.",
+  "product_title": "Annie.J Écaille – Blaues Licht"
+ },
+ "801867032:de": {
+  "h": "pj36as",
+  "title": "",
+  "body": "Eine perfekte und sehr schöne Brille! \nSchnelle und reibungslose Bestellung!\nVielen Dank für die Süßigkeiten, die zusätzlich zur Brille mitgeschickt wurden! Diese kleine Aufmerksamkeit weiß ich sehr zu schätzen! \nIch kann es nur weiterempfehlen!",
+  "product_title": "Arsène.L Schwarz – Blaues Licht"
+ },
+ "983706255:de": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Shamir-Basispaket",
+  "product_title": "Essentiels-Brillengläser 100 % Santé"
+ },
+ "952299425:de": {
+  "h": "16h4hmj",
+  "title": "Erstklassiger Kundenservice",
+  "body": "Die Brille habe ich vor einigen Monaten gekauft, Mitte September eine E-Mail geschickt – und weniger als drei Wochen später kam meine reparierte Brille bei mir zu Hause an. Ein Kundenservice der Extraklasse",
+  "product_title": "Annie.J Écaille – Blaues Licht"
+ },
+ "1271586282:en": {
+  "h": "19jtoy9",
+  "title": "Perfect",
+  "body": "I received my glasses two days after placing my order. They’re exactly as I wanted.",
+  "product_title": "Megan Blue Tortoiseshell - Blue Light"
+ },
+ "850544962:en": {
+  "h": "1ieyo99",
+  "title": "Magnificent",
+  "body": "Stunning",
+  "product_title": "Naomi.C Tortoiseshell - Sunglasses"
+ },
+ "830497341:en": {
+  "h": "14ldxnv",
+  "title": "The best glasses",
+  "body": "The glasses are brilliant! I’d definitely recommend them",
+  "product_title": "Annie.J Tortoiseshell – Blue Light"
+ },
+ "801867032:en": {
+  "h": "pj36as",
+  "title": "",
+  "body": "Perfect and really lovely glasses! \nQuick and efficient delivery!\nThank you for the sweets you sent along with the glasses! It’s a lovely little touch! \nI’d definitely recommend them!",
+  "product_title": "Arsène.L Black – Blue Light"
+ },
+ "983706255:en": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Shamir Essential Pack",
+  "product_title": "Essentiels Lenses – 100% Health"
+ },
+ "952299425:en": {
+  "h": "16h4hmj",
+  "title": "Top-notch customer service",
+  "body": "I bought the glasses a few months ago, sent an email in mid-September, and less than three weeks later, an email confirming that my glasses had been repaired arrived at my home. Top-notch customer service",
+  "product_title": "Annie.J Tortoiseshell – Blue Light"
+ },
+ "1271586282:es": {
+  "h": "19jtoy9",
+  "title": "Perfecto",
+  "body": "Recibí mis gafas dos días después de hacer el pedido. Son exactamente como las quería.",
+  "product_title": "Megan Azul Concha - Luz Azul"
+ },
+ "850544962:es": {
+  "h": "1ieyo99",
+  "title": "Magníficas",
+  "body": "Magníficas",
+  "product_title": "Naomi.C Concha - Gafas de sol"
+ },
+ "830497341:es": {
+  "h": "14ldxnv",
+  "title": "Las mejores gafas",
+  "body": "¡Las gafas son increíbles! Las recomiendo.",
+  "product_title": "Annie.J Écaille - Luz azul"
+ },
+ "801867032:es": {
+  "h": "pj36as",
+  "title": "",
+  "body": "¡Unas gafas perfectas y muy bonitas! \n¡El pedido llegó rápido y sin problemas!\n¡Gracias por los caramelos que me habéis enviado junto con las gafas! ¡Este pequeño detalle se agradece mucho! \n¡Las recomiendo!",
+  "product_title": "Arsène.L Negro - Luz azul"
+ },
+ "983706255:es": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Pack Básico Shamir",
+  "product_title": "Gafas «Essentiels» 100 % Santé"
+ },
+ "952299425:es": {
+  "h": "16h4hmj",
+  "title": "Un servicio de atención al cliente de primera",
+  "body": "Me compré unas gafas hace unos meses, envié un correo electrónico a mediados de septiembre y, menos de tres semanas después, recibí en casa mis gafas ya reparadas. Un servicio de atención al cliente de primera.",
+  "product_title": "Annie.J Écaille - Luz azul"
+ },
+ "1271586282:it": {
+  "h": "19jtoy9",
+  "title": "Perfetto",
+  "body": "Ho ricevuto gli occhiali due giorni dopo aver effettuato l'ordine. Sono esattamente come li volevo.",
+  "product_title": "Megan Blu Tartaruga - Luce Blu"
+ },
+ "850544962:it": {
+  "h": "1ieyo99",
+  "title": "Magnifici",
+  "body": "Splendidi",
+  "product_title": "Naomi.C Tartaruga - Da sole"
+ },
+ "830497341:it": {
+  "h": "14ldxnv",
+  "title": "I migliori occhiali",
+  "body": "Gli occhiali sono fantastici! Li consiglio vivamente",
+  "product_title": "Annie.J Écaille - Luce blu"
+ },
+ "801867032:it": {
+  "h": "pj36as",
+  "title": "",
+  "body": "Occhiali perfetti e davvero bellissimi! \nConsegna veloce ed efficiente!\nGrazie per le caramelle che mi avete inviato insieme agli occhiali! Questo piccolo gesto è davvero gradito! \nLi consiglio vivamente!",
+  "product_title": "Arsène.L Nero - Luce blu"
+ },
+ "983706255:it": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Pacchetto Essenziale Shamir",
+  "product_title": "Lenti Essentiels 100% Santé"
+ },
+ "952299425:it": {
+  "h": "16h4hmj",
+  "title": "Servizio clienti eccellente",
+  "body": "Occhiali acquistati qualche mese fa, e-mail inviata a metà settembre; meno di tre settimane dopo, mi è arrivata a casa la mia coppia di occhiali riparata. Servizio clienti eccellente",
+  "product_title": "Annie.J Écaille - Luce blu"
+ },
+ "1271586282:nl": {
+  "h": "19jtoy9",
+  "title": "Perfect",
+  "body": "Ik heb mijn bril twee dagen na mijn bestelling ontvangen. Hij is precies zoals ik hem wilde hebben.",
+  "product_title": "Megan Blauw-schelp - Blauw licht"
+ },
+ "850544962:nl": {
+  "h": "1ieyo99",
+  "title": "Prachtig",
+  "body": "Prachtig",
+  "product_title": "Naomi.C Schelp - Zonnebril"
+ },
+ "830497341:nl": {
+  "h": "14ldxnv",
+  "title": "De beste brillen",
+  "body": "De bril is geweldig! Ik raad hem zeker aan",
+  "product_title": "Annie.J Schelp - Blauw licht"
+ },
+ "801867032:nl": {
+  "h": "pj36as",
+  "title": "",
+  "body": "Een perfecte en heel mooie bril! \nSnelle en vlotte levering!\nBedankt voor de snoepjes die jullie bij de bril hebben meegestuurd! Dit kleine gebaar wordt erg gewaardeerd! \nIk raad het aan!",
+  "product_title": "Arsène.L Noir - Blauw licht"
+ },
+ "983706255:nl": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Shamir Basis pakket",
+  "product_title": "Essentiels-brillen 100% Santé"
+ },
+ "952299425:nl": {
+  "h": "16h4hmj",
+  "title": "Uitstekende klantenservice",
+  "body": "De bril heb ik een paar maanden geleden gekocht, half september heb ik een e-mail gestuurd en minder dan drie weken later kreeg ik mijn gerepareerde bril thuisbezorgd. Topklantenservice!",
+  "product_title": "Annie.J Schelp - Blauw licht"
+ },
+ "799343685:pt": {
+  "h": "ar5jzp",
+  "title": "Excelente produto",
+  "body": "Estou muito satisfeita com estes óculos, voltarei a comprá-los sem hesitar",
+  "product_title": "Ib.M Escama - Óculos de sol"
+ },
+ "1271586282:pt": {
+  "h": "19jtoy9",
+  "title": "Perfeito",
+  "body": "Recebi os meus óculos dois dias depois de ter feito a encomenda. São exatamente como eu queria.",
+  "product_title": "Megan Azul Concha - Luz Azul"
+ },
+ "1226032540:pt": {
+  "h": "93brxx",
+  "title": "Muito satisfeita",
+  "body": "Uma qualidade excecional, óculos que correspondem na perfeição à descrição.\nProfissionais muito atenciosos, recetivos e cuidadosos.",
+  "product_title": "Vera Ecaille - Óculos de sol"
+ },
+ "850544962:pt": {
+  "h": "1ieyo99",
+  "title": "Magníficos",
+  "body": "Maravilhosas",
+  "product_title": "Naomi.C Concha - Óculos de sol"
+ },
+ "824052610:pt": {
+  "h": "1w7oqyw",
+  "title": "Aviso",
+  "body": "Sinceramente, são óculos de qualidade e são mesmo lindos. Escolhi o modelo certo.",
+  "product_title": "Luna.L Nacre - Solar"
+ },
+ "830497341:pt": {
+  "h": "14ldxnv",
+  "title": "Os melhores óculos",
+  "body": "Os óculos são incríveis! Recomendo",
+  "product_title": "Annie.J Écaille - Luz Azul"
+ },
+ "1264288847:pt": {
+  "h": "zaduzn",
+  "title": "",
+  "body": "Os óculos são fantásticos! Têm um acabamento excelente e são bonitos, e o preço é imbatível!",
+  "product_title": "Candy Champagne - Solar"
+ },
+ "801867032:pt": {
+  "h": "pj36as",
+  "title": "",
+  "body": "Óculos perfeitos e muito bonitos! \nEnvio rápido e eficiente!\nObrigado pelos doces que enviaram juntamente com os óculos! Este pequeno gesto é muito apreciado! \nRecomendo!",
+  "product_title": "Arsène.L Preto - Luz Azul"
+ },
+ "1037209118:pt": {
+  "h": "s38rx3",
+  "title": "Perfeita!",
+  "body": "São perfeitas e discretas",
+  "product_title": "Sofia Écaille - Luz Azul"
+ },
+ "983706255:pt": {
+  "h": "1c94ej7",
+  "title": "",
+  "body": "Pacote Essencial Shamir",
+  "product_title": "Óculos Essenciais 100% Saúde"
+ },
+ "921284623:pt": {
+  "h": "1t3kddb",
+  "title": "romani",
+  "body": "Óculos excelentes, muito bonitos e confortáveis",
+  "product_title": "Romy Écaille - Luz Azul"
+ },
+ "873006048:pt": {
+  "h": "1apmz0v",
+  "title": "No topo!",
+  "body": "São lindas, adoro-as 🥰",
+  "product_title": "Gigi M Écaille - Óculos de sol"
+ },
+ "783398004:pt": {
+  "h": "dbsxsx",
+  "title": "Óculos de sol",
+  "body": "Muito na moda \nAdoro",
+  "product_title": "Alex.L Armação em concha de tartaruga - Óculos de sol"
+ },
+ "952299425:pt": {
+  "h": "16h4hmj",
+  "title": "Atendimento ao cliente de excelência",
+  "body": "Comprei os óculos há alguns meses, enviei um e-mail em meados de setembro e, menos de três semanas depois, recebi em casa o meu par de óculos já reparado. Serviço ao cliente de primeira classe",
+  "product_title": "Annie.J Écaille - Luz Azul"
  }
 }
