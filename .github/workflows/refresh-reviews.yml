@@ -48,9 +48,11 @@ jobs:
           SHOP_DOMAIN: ${{ secrets.SHOP_DOMAIN }}
           JUDGEME_API_TOKEN: ${{ secrets.JUDGEME_API_TOKEN }}
           DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
-        run: node generate-judgeme-reviews.mjs
+        run: |
+          curl -sfL https://raw.githubusercontent.com/LE-PETIT-LUNETIER/lpl-avis/data/translations-cache.json -o translations-cache.json || echo Pas-de-cache-sur-la-branche-data
+          node generate-judgeme-reviews.mjs
 
-      - name: Committer les fichiers s'ils ont changé
+      - name: Publier les JSON sur la branche data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -59,7 +61,7 @@ jobs:
             echo "Aucun changement d'avis — rien à committer."
           else
             git commit -m "chore: refresh Judge.me reviews (FR + DE/EN/ES/IT/NL) [skip ci]"
-            git push
+            git push --force origin HEAD:data
           fi
 
       # Empêche GitHub de désactiver ce workflow planifié après 60 jours
