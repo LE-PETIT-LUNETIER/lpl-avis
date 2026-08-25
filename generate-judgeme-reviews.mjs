@@ -180,8 +180,8 @@ function isVerified(r) {
 }
 
 function cleanReview(raw, product) {
-  const title = (product.title || '').trim();
-  const handle = (product.handle || '').trim();
+  const isShopReview = (product.handle || '').trim() === 'judgeme-shop-reviews'; const title = isShopReview ? '' : (product.title || '').trim();
+  const handle = isShopReview ? '' : (product.handle || '').trim();
   let body = (raw.body || '').trim();
   if (title && body === title) body = ''; // neutralise les "note seule"
   return {
